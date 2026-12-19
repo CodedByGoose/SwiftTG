@@ -12467,18 +12467,6 @@
         }
       }
     },
-    "chatReactionsAvailable" : {
-      "comment" : "Disclosure group on the Reactions screen listing each emoji with a switch. Its value shows how many are allowed out of all.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Available Reactions"
-          }
-        }
-      }
-    },
     "chatReactionsAvailableHeader" : {
       "comment" : "Header above the reaction choices on a group or channel's Reactions screen.",
       "extractionState" : "manual",
@@ -12504,13 +12492,25 @@
       }
     },
     "chatReactionsCustomFooter" : {
-      "comment" : "Footer under the custom emoji reactions on a channel's Reactions screen.",
+      "comment" : "Footer under a channel's list of reactions. Keep the brackets and (stickers:) around the words that open the bot for making emoji packs.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You can also create your own emoji packs and use them."
+            "value" : "You can also [create your own](stickers:) emoji packs and use them."
+          }
+        }
+      }
+    },
+    "chatReactionsLevelRequired" : {
+      "comment" : "Under Update Reactions on a channel's Reactions screen when the channel's boost level is too low for its custom emoji. The argument is the level needed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Level %lld Required"
           }
         }
       }
@@ -12522,7 +12522,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Limit the number of different reactions that can be added to a post, including posts already published."
+            "value" : "Limit the number of different reactions that can be added to a post, including already published posts."
           }
         }
       }
@@ -12606,7 +12606,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Members of this group can't add any reactions to messages."
+            "value" : "Members of the group can't add any reactions to messages."
           }
         }
       }
@@ -12624,13 +12624,13 @@
       }
     },
     "chatReactionsPaidFooter" : {
-      "comment" : "Footer under the Enable Paid Reactions switch on a channel's Reactions screen.",
+      "comment" : "Footer under the paid reactions switch on a channel's Reactions screen. Keep the brackets and the link after Learn More.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Switch this on to let your subscribers set paid reactions with Telegram Stars, which you will be able to withdraw later as GRAM."
+            "value" : "Switch this on to let your subscribers set paid reactions with Telegram Stars, which you will be able to withdraw later as GRAM. [Learn More](https://telegram.org/privacy)"
           }
         }
       }
@@ -17903,6 +17903,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stickers"
+          }
+        }
+      }
+    },
+    "emojiSearchNoResults" : {
+      "comment" : "Shown when a search in the reaction picker finds no emoji.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No emoji found"
           }
         }
       }

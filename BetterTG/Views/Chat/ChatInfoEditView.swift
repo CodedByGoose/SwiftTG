@@ -190,7 +190,7 @@ struct ChatInfoEditView: View {
     private var reactionsSummary: String {
         let reactions = editor.draft.reactions
         let paid = isChannel && reactions.allowsPaid ? 1 : 0
-        let count = reactions.emojis.count + reactions.customEmojiIds.count + paid
+        let count = reactions.picked.count + paid
         return switch reactions.mode {
         case .all: String(localized: .chatReactionsAll)
         case .some where count > 0: count.formatted()

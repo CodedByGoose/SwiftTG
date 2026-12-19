@@ -2,11 +2,11 @@
 
 import SwiftUI
 
-/// Telegram's Reactions screen for a group or channel. Groups choose all, some or no reactions;
-/// channels switch reactions on, add custom emoji, and set how many a post can get and whether
-/// paid reactions are allowed. The emoji are in an Available Reactions disclosure group. Like
-/// Telegram, a group's choice applies on leaving; a channel's on Update Reactions, and leaving
-/// with changes asks first.
+/// Telegram's Reactions screen for a group or channel. Groups choose all, some or no reactions,
+/// then tick emoji; channels switch reactions on, list their reactions in the order they were
+/// added, and set how many a post can get and whether paid reactions are allowed. Like Telegram,
+/// a group's choice applies on leaving; a channel's on Update Reactions, and leaving with changes
+/// asks first.
 struct ChatInfoReactionsView: View {
     // MARK: Lifecycle
 
@@ -44,8 +44,17 @@ struct ChatInfoReactionsView: View {
         .toolbar {
             if isChannel {
                 ToolbarItem(placement: .bottomBar) {
-                    Button(.chatReactionsUpdate) { apply() }
-                        .disabled(isApplying)
+                    Button { apply() } label: {
+                        VStack {
+                            Text(.chatReactionsUpdate)
+                            // Like Telegram, the button says when the boost level is too low.
+                            if let requiredLevel {
+                                Text(.chatReactionsLevelRequired(requiredLevel))
+                                    .font(.caption)
+                            }
+                        }
+                    }
+                    .disabled(isApplying)
                 }
             }
         }
@@ -60,7 +69,8 @@ struct ChatInfoReactionsView: View {
         .task(id: editor.draft.reactions.customEmojiIds) {
             await customEmoji.loadPicked(editor.draft.reactions.customEmojiIds)
         }
-        .alert(Text(.chatEditSaveFailed), isPresented: $showsError) {} message: {
+        .task(id: reactions.listedEmojis) { await customEmoji.loadTitles(reactions.listedEmojis) }
+        .alert(Text(verbatim: ""), isPresented: $showsError) {} message: {
             Text(errorMessage ?? "")
         }
     }
@@ -75,6 +85,13 @@ struct ChatInfoReactionsView: View {
     @State private var showsError = false
 
     private var reactions: TelegramReactionSettings { editor.draft.reactions }
+
+    /// The boost level the picked custom emoji need, when the channel is below it.
+    private var requiredLevel: Int? {
+        let count = reactions.customEmojiIds.count
+        guard let level = customEmoji.boostLevel, count > level else { return nil }
+        return count
+    }
 
     @ViewBuilder private var groupSections: some View {
         Section {
@@ -96,7 +113,13 @@ struct ChatInfoReactionsView: View {
         }
         if reactions.mode == .some {
             Section {
-                ChatInfoReactionEmojiGroup(reactions: $editor.draft.reactions, service: service)
+                ForEach(reactions.listedEmojis, id: \.self) { emoji in
+                    Toggle(isOn: $editor.draft.reactions[allows: .emoji(emoji)]) {
+                        ChatInfoReactionRow(reaction: .emoji(emoji), store: customEmoji, service: service)
+                    }
+                }
+            } header: {
+                Text(.chatReactionsAvailableHeader)
             }
         }
     }
@@ -109,11 +132,20 @@ struct ChatInfoReactionsView: View {
         }
         if reactions.mode != .none {
             Section {
-                ChatInfoReactionEmojiGroup(reactions: $editor.draft.reactions, service: service)
+                ForEach(reactions.allowed, id: \.self) { reaction in
+                    ChatInfoReactionRow(reaction: reaction, store: customEmoji, service: service)
+                }
+                .onDelete { editor.draft.reactions.remove(atOffsets: $0) }
+                Button(.chatReactionsAddCustom) { showsCustomPicker = true }
             } header: {
                 Text(.chatReactionsAvailableHeader)
+            } footer: {
+                Text(AttributedString(localized: .chatReactionsCustomFooter))
+                    .environment(\.openURL, OpenURLAction { _ in
+                        openStickersBot()
+                        return .handled
+                    })
             }
-            customEmojiSection
             Section {
                 Stepper(
                     value: $editor.draft.reactions.maxReactionCount,
@@ -130,25 +162,9 @@ struct ChatInfoReactionsView: View {
                 Section {
                     Toggle(.chatReactionsPaid, isOn: $editor.draft.reactions.allowsPaid)
                 } footer: {
-                    Text(.chatReactionsPaidFooter)
+                    Text(AttributedString(localized: .chatReactionsPaidFooter))
                 }
             }
-        }
-    }
-
-    private var customEmojiSection: some View {
-        Section {
-            ForEach(editor.draft.reactions.customEmojiIds, id: \.self) { id in
-                if let sticker = customEmoji.pickedStickers[id] {
-                    ChatInfoCustomEmojiRow(sticker: sticker, service: service)
-                } else {
-                    ProgressView()
-                }
-            }
-            .onDelete { editor.draft.reactions.customEmojiIds.remove(atOffsets: $0) }
-            Button(.chatReactionsAddCustom) { showsCustomPicker = true }
-        } footer: {
-            Text(.chatReactionsCustomFooter)
         }
     }
 
@@ -161,9 +177,25 @@ struct ChatInfoReactionsView: View {
                 try await editor.applyReactions()
                 dismiss()
             } catch {
-                errorMessage = telegramErrorDescription(error)
+                // Like Telegram, a generic failure, unless the boost level is too low.
+                errorMessage =
+                    if let requiredLevel {
+                        String(localized: .chatReactionsBoostRequired(requiredLevel, requiredLevel))
+                    } else {
+                        String(localized: .commonErrorTryLater)
+                    }
                 showsError = true
             }
+        }
+    }
+
+    /// Like Telegram, "create your own" opens the @stickers bot.
+    private func openStickersBot() {
+        Task {
+            guard case .chatTypePrivate(let type) = try? await service.searchPublicChat(username: "stickers").type,
+                  let chat = await RootVM.shared.getPrivateCustomChat(userId: type.userId)
+            else { return }
+            RootVM.shared.navigate(to: .customChat(chat, messageId: nil))
         }
     }
 

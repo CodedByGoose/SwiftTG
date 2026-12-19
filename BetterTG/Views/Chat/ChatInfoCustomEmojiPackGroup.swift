@@ -3,7 +3,7 @@
 import SwiftUI
 import TDLibKit
 
-/// One emoji pack on the custom reactions picker: its emoji as switches, loaded when opened.
+/// One emoji pack on the reactions picker: its emoji as switches, loaded when opened.
 struct ChatInfoCustomEmojiPackGroup: View {
     // MARK: Internal
 

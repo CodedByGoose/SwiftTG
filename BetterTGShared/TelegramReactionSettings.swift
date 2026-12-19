@@ -3,6 +3,8 @@
 import Foundation
 @preconcurrency import TDLibKit
 
+// MARK: - TelegramReactionSettings
+
 /// Which reactions a group or channel allows, as its Reactions screen edits them.
 struct TelegramReactionSettings: Equatable {
     // MARK: Lifecycle
@@ -19,14 +21,14 @@ struct TelegramReactionSettings: Equatable {
             for reaction in some.reactions {
                 switch reaction {
                 case .reactionTypeEmoji(let value):
-                    emojis.insert(value.emoji)
+                    picked.append(.emoji(value.emoji))
                 case .reactionTypePaid:
                     self.allowsPaid = true
                 case .reactionTypeCustomEmoji(let value):
-                    customEmojiIds.append(value.customEmojiId)
+                    picked.append(.custom(value.customEmojiId))
                 }
             }
-            self.mode = emojis.isEmpty && customEmojiIds.isEmpty && !allowsPaid ? .none : .some
+            self.mode = picked.isEmpty && !allowsPaid ? .none : .some
         }
     }
 
@@ -38,34 +40,63 @@ struct TelegramReactionSettings: Equatable {
         case none
     }
 
+    /// A reaction the chat allows: a standard emoji or a custom one.
+    enum Reaction: Hashable {
+        case emoji(String)
+        case custom(TdInt64)
+
+        // MARK: Internal
+
+        var customEmojiId: TdInt64? {
+            if case .custom(let id) = self {
+                id
+            } else {
+                nil
+            }
+        }
+    }
+
     static let maxReactionCountRange = 1...11
-    /// The most reactions Telegram lets a channel pick.
+    /// The most reactions Telegram lets a channel pick, the paid one included.
     static let maxReactionTotal = 100
     /// What Telegram ticks when a group switches to some reactions.
-    static let defaultSomeEmojis: Set = ["👍", "👎"]
+    static let defaultSomeEmojis = ["👍", "👎"]
 
-    /// The ticked emoji when the mode is `.some`.
-    var emojis = Set<String>()
+    /// The allowed reactions when the mode is `.some`, in the order they were added, which is the
+    /// order a channel shows them in, like Telegram.
+    var picked = [Reaction]()
     var maxReactionCount = 11
     /// Paid reactions with Telegram Stars, which only channels can turn on.
     var allowsPaid = false
     /// The emoji Telegram offers as reactions, in its order. Not a setting, so not compared.
     var activeEmojis = [String]()
-    /// Custom emoji reactions, which only channels can pick, in the order they were added.
-    var customEmojiIds = [TdInt64]()
 
     var mode = Mode.all {
         didSet {
             // Like Telegram, choosing some reactions starts from thumbs up and thumbs down.
             if mode == .some, oldValue != .some {
-                emojis = Self.defaultSomeEmojis
+                picked = Self.defaultSomeEmojis.map { .emoji($0) }
             }
         }
     }
 
-    /// The emoji the Reactions screen lists: Telegram's, or until it sends them, the ticked ones.
+    /// The emoji a group's Reactions screen lists: Telegram's, or until it sends them, the
+    /// ticked ones.
     var listedEmojis: [String] {
-        activeEmojis.isEmpty ? emojis.sorted() : activeEmojis
+        activeEmojis.isEmpty ? picked.compactMap(\.emoji) : activeEmojis
+    }
+
+    /// The reactions a channel's list shows, in order: every emoji while all are allowed.
+    var allowed: [Reaction] {
+        switch mode {
+        case .all: activeEmojis.map { .emoji($0) }
+        case .some: picked
+        case .none: []
+        }
+    }
+
+    var customEmojiIds: [TdInt64] {
+        allowed.compactMap(\.customEmojiId)
     }
 
     /// Reactions on or off, as a channel's switch shows them. On allows every emoji.
@@ -74,21 +105,20 @@ struct TelegramReactionSettings: Equatable {
         set { mode = newValue ? .all : .none }
     }
 
-    /// How many reactions are picked, for Telegram's limit of 100.
+    /// How many reactions are picked, for Telegram's limit of 100; like Telegram, the paid one
+    /// counts too.
     var pickedCount: Int {
-        switch mode {
-        case .all: activeEmojis.count + customEmojiIds.count
-        case .some: emojis.count + customEmojiIds.count
-        case .none: 0
-        }
+        allowed.count + (allowsPaid && mode != .none ? 1 : 0)
     }
 
     /// Whether this is every standard emoji and nothing else, which Telegram saves for a channel
     /// as all reactions.
     var isEveryEmoji: Bool {
         switch mode {
-        case .all: customEmojiIds.isEmpty
-        case .some: !activeEmojis.isEmpty && emojis == Set(activeEmojis) && customEmojiIds.isEmpty
+        case .all: true
+        case .some:
+            !activeEmojis.isEmpty && customEmojiIds.isEmpty
+                && Set(picked.compactMap(\.emoji)) == Set(activeEmojis)
         case .none: false
         }
     }
@@ -97,65 +127,91 @@ struct TelegramReactionSettings: Equatable {
         lhs.mode == rhs.mode
             && lhs.maxReactionCount == rhs.maxReactionCount
             && lhs.allowsPaid == rhs.allowsPaid
-            && lhs.customEmojiIds == rhs.customEmojiIds
-            && (lhs.mode != .some || lhs.emojis == rhs.emojis)
+            && (lhs.mode != .some || lhs.picked == rhs.picked)
     }
 
-    /// Whether an emoji can be used. Ticking or unticking one while all are allowed switches to
-    /// the ticked ones.
-    subscript(allows emoji: String) -> Bool {
-        get {
-            switch mode {
-            case .all: true
-            case .some: emojis.contains(emoji)
-            case .none: false
-            }
-        }
+    /// Whether a reaction can be used. Adding or removing one while all are allowed switches to
+    /// the listed ones; a new one goes at the end.
+    subscript(allows reaction: Reaction) -> Bool {
+        get { allowed.contains(reaction) }
         set {
             if mode != .some {
-                let ticked = mode == .all ? Set(activeEmojis) : []
+                let current = allowed
                 mode = .some
-                emojis = ticked
+                picked = current
             }
             if newValue {
-                emojis.insert(emoji)
+                if !picked.contains(reaction) {
+                    picked.append(reaction)
+                }
             } else {
-                emojis.remove(emoji)
+                picked.removeAll { $0 == reaction }
             }
         }
     }
 
-    /// The value for TDLib, listing emoji in Telegram's order. All reactions exclude paid and
-    /// custom ones, so with those every emoji is listed instead. A channel that ticks every emoji
-    /// gets all reactions, as in Telegram.
+    /// Removes reactions from a channel's list by position.
+    mutating func remove(atOffsets offsets: IndexSet) {
+        let removed = offsets.map { allowed[$0] }
+        for reaction in removed {
+            self[allows: reaction] = false
+        }
+    }
+
+    /// The value for TDLib. A group, like Telegram, always allows 11 per message and no paid
+    /// ones, listing emoji in Telegram's order. A channel lists its reactions in its own order,
+    /// the paid one first; ticking every emoji gives all reactions, as in Telegram.
     func chatAvailableReactions(isChannel: Bool) -> ChatAvailableReactions {
+        guard isChannel else {
+            switch mode {
+            case .all:
+                return .chatAvailableReactionsAll(ChatAvailableReactionsAll(maxReactionCount: 11))
+            case .some:
+                let emojis = Set(picked.compactMap(\.emoji))
+                let ordered = activeEmojis.filter(emojis.contains) + emojis.subtracting(activeEmojis).sorted()
+                return some(emojiReactions(ordered), maxReactionCount: 11)
+            case .none:
+                return some([], maxReactionCount: 11)
+            }
+        }
         let paid: [ReactionType] = allowsPaid ? [.reactionTypePaid] : []
-        let custom = customEmojiIds
-            .map { ReactionType.reactionTypeCustomEmoji(ReactionTypeCustomEmoji(customEmojiId: $0)) }
-        let isAll = mode == .all || (isChannel && isEveryEmoji)
         switch mode {
-        case _ where isAll && !allowsPaid && custom.isEmpty:
-            return .chatAvailableReactionsAll(ChatAvailableReactionsAll(maxReactionCount: maxReactionCount))
-        case .all:
-            return some(paid + emojiReactions(activeEmojis) + custom)
-        case .some:
-            let ordered = activeEmojis.filter(emojis.contains) + emojis.subtracting(activeEmojis).sorted()
-            return some(paid + emojiReactions(ordered) + custom)
         case .none:
-            return some([])
+            return some([], maxReactionCount: maxReactionCount)
+        case _ where isEveryEmoji && !allowsPaid:
+            return .chatAvailableReactionsAll(ChatAvailableReactionsAll(maxReactionCount: maxReactionCount))
+        case .all, .some:
+            return some(paid + allowed.map(Self.reactionType), maxReactionCount: maxReactionCount)
         }
     }
 
     // MARK: Private
 
+    private static func reactionType(_ reaction: Reaction) -> ReactionType {
+        switch reaction {
+        case .emoji(let emoji): .reactionTypeEmoji(ReactionTypeEmoji(emoji: emoji))
+        case .custom(let id): .reactionTypeCustomEmoji(ReactionTypeCustomEmoji(customEmojiId: id))
+        }
+    }
+
     private func emojiReactions(_ emojis: [String]) -> [ReactionType] {
         emojis.map { .reactionTypeEmoji(ReactionTypeEmoji(emoji: $0)) }
     }
 
-    private func some(_ reactions: [ReactionType]) -> ChatAvailableReactions {
+    private func some(_ reactions: [ReactionType], maxReactionCount: Int) -> ChatAvailableReactions {
         .chatAvailableReactionsSome(ChatAvailableReactionsSome(
             maxReactionCount: maxReactionCount,
             reactions: reactions,
         ))
+    }
+}
+
+extension TelegramReactionSettings.Reaction {
+    var emoji: String? {
+        if case .emoji(let emoji) = self {
+            emoji
+        } else {
+            nil
+        }
     }
 }
