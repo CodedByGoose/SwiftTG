@@ -36,15 +36,17 @@ struct ChatInfoRecentActionsView: View {
                     ? .recentActionsAllActionsSubtitle
                     : .recentActionsSelectedActionsSubtitle))
                 .navigationBarTitleDisplayMode(.inline)
+                // Like Telegram's bottom panel: Settings, then what the screen is.
                 .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button(.recentActionsFilter) { showsFilter = true }
+                    ToolbarItem(placement: .bottomBar) {
+                        Button(.recentActionsSettings) { showsFilter = true }
                     }
+                    ToolbarSpacer(placement: .bottomBar)
                     ToolbarItem(placement: .bottomBar) {
                         Button(.recentActionsWhatIsThis) { showsExplanation = true }
                     }
                 }
-                .toast($toast)
+                .toast($toast, action: $toastAction)
                 .opensUserProfile($openedProfileId)
                 .opensChat($openedChatId)
                 .navigationDestination(item: $restrictedUserId) { userId in
@@ -71,8 +73,25 @@ struct ChatInfoRecentActionsView: View {
                         },
                     )
                 }
-                .alert(Text(.chatEditSaveFailed), isPresented: $showsError) {} message: {
-                    Text(errorMessage ?? "")
+                .navigationDestination(item: $openedInviteLink) { opened in
+                    ChatInfoInviteLinkDetailView(
+                        linksStore: opened.store,
+                        inviteLink: opened.link,
+                        isChannel: isChannel,
+                        service: service,
+                    ) { toast = $0 }
+                }
+                // Like Telegram's sheet for the permanent link: the link, and Revoke.
+                .alert(
+                    Text(verbatim: revokedLink ?? ""),
+                    isPresented: $showsRevoke,
+                    presenting: revokedLink,
+                ) { link in
+                    Button(.inviteLinkRevoke, role: .destructive) { revoke(link) }
+                    Button(.commonCancel, role: .cancel) {}
+                }
+                .alert(Text(verbatim: ""), isPresented: $showsError) {} message: {
+                    Text(.commonErrorTryLater)
                 }
                 .alert(Text(.recentActionsWhatIsThisTitle), isPresented: $showsExplanation) {} message: {
                     Text(isChannel ? .recentActionsWhatIsThisChannelMessage : .recentActionsWhatIsThisGroupMessage)
@@ -99,21 +118,25 @@ struct ChatInfoRecentActionsView: View {
     @State private var loadFailed = false
     @State private var showsExplanation = false
     @State private var toast: String?
+    @State private var toastAction: ToastAction?
     /// The exception screen's toast, shown once that screen is gone.
     @State private var addedToast: String?
     @State private var openedProfileId: Int64?
     @State private var openedChatId: Int64?
     @State private var restrictedUserId: Int64?
     @State private var stickerPack: TelegramStickerPackReference?
-    @State private var errorMessage: String?
     @State private var showsError = false
+    @State private var openedInviteLink: ChatInfoRecentActionsOpenedInviteLink?
+    /// The permanent link an entry offers to revoke.
+    @State private var revokedLink: String?
+    @State private var showsRevoke = false
 
     private var handlers: ChatInfoRecentActionHandlers {
         ChatInfoRecentActionHandlers(
             canBan: canBan,
             openActor: openActor,
             openMember: { openedProfileId = $0.memberUserId },
-            openLink: { openURL($0) },
+            openLink: openLink,
             viewStickerSet: { stickerPack = TelegramStickerPackReference(id: TdInt64($0)) },
             copy: copy,
             restrict: { restrictedUserId = $0.messageSenderUserId },
@@ -142,17 +165,16 @@ struct ChatInfoRecentActionsView: View {
                 }
             }
         } else if loadFailed {
-            ContentUnavailableView(
-                String(localized: .chatInfoUnavailableTitle),
-                systemImage: "exclamationmark.triangle",
-                description: Text(.chatInfoUnavailableMessage),
-            )
+            ContentUnavailableView {} description: {
+                Text(.commonErrorTryLater)
+            }
         } else {
-            ProgressView(.chatInfoLoading)
+            ProgressView()
                 .frame(maxWidth: .infinity)
         }
     }
 
+    /// Like Telegram: with a search or filter, "No actions found", and the search if there is one.
     @ViewBuilder private var emptyView: some View {
         if !query.isEmpty {
             ContentUnavailableView(
@@ -164,7 +186,7 @@ struct ChatInfoRecentActionsView: View {
             ContentUnavailableView(
                 String(localized: .recentActionsNoneFoundTitle),
                 systemImage: "line.3.horizontal.decrease.circle",
-                description: Text(.recentActionsNoneFoundMessage),
+                description: Text(isChannel ? .recentActionsEmptyChannelMessage : .recentActionsEmptyGroupMessage),
             )
         } else {
             ContentUnavailableView(
@@ -175,14 +197,19 @@ struct ChatInfoRecentActionsView: View {
         }
     }
 
-    /// Like Telegram: only in groups, for someone else whom the user may ban.
+    /// Like Telegram: only in groups, for someone else whom the user may ban, so not the owner
+    /// or an admin the user didn't promote.
     private func canBan(_ entry: TelegramChatEventEntry) -> Bool {
         guard !isChannel, canBanMembers, let sender = entry.messageSenderUserId else { return false }
-        return sender != store.currentUserId
+        return sender != store.currentUserId && !store.unbannableUserIds.contains(sender)
     }
 
+    /// Like Telegram, the anti-spam bot says where its settings are instead of opening a profile.
     private func openActor(_ entry: TelegramChatEventEntry) {
-        if let userId = entry.actorUserId {
+        if entry.isAntiSpam {
+            toast = String(localized: .recentActionsAntiSpamTitle) + "\n"
+                + String(localized: .recentActionsAntiSpamText)
+        } else if let userId = entry.actorUserId {
             openedProfileId = userId
         } else if let chatId = entry.actorChatId, chatId != self.chatId {
             openedChatId = chatId
@@ -194,14 +221,64 @@ struct ChatInfoRecentActionsView: View {
         toast = String(localized: .toastTextCopied)
     }
 
+    /// Like Telegram: the permanent invite link offers Revoke, another opens its screen, and any
+    /// other link opens.
+    private func openLink(_ entry: TelegramChatEventEntry) {
+        guard let url = entry.url else { return }
+        guard let creatorUserId = entry.inviteLinkCreatorUserId else {
+            openURL(url)
+            return
+        }
+        if entry.isPrimaryInviteLink {
+            revokedLink = url.absoluteString
+            showsRevoke = true
+            return
+        }
+        Task {
+            let isOwn = creatorUserId == store.currentUserId
+            let creator = isOwn ? nil : try? await service.getUser(userId: creatorUserId)
+            let linksStore = TelegramInviteLinksStore(chatId: chatId, admin: creator, service: service)
+            try? await linksStore.load()
+            let all = [linksStore.primaryLink].compactMap(\.self) + linksStore.additionalLinks
+                + linksStore.revokedLinks
+            // A deleted link has no screen left to open.
+            guard all.contains(where: { $0.inviteLink == url.absoluteString }) else { return }
+            openedInviteLink = ChatInfoRecentActionsOpenedInviteLink(link: url.absoluteString, store: linksStore)
+        }
+    }
+
+    private func revoke(_ link: String) {
+        Task {
+            do {
+                try await store.revokeInviteLink(link)
+            } catch {
+                showsError = true
+            }
+        }
+    }
+
     private func ban(_ entry: TelegramChatEventEntry) {
         guard let userId = entry.messageSenderUserId else { return }
         Task {
             do {
-                try await store.ban(userId: userId)
-                toast = String(localized: .toastUserBanned(entry.messageSenderName ?? ""))
+                let previous = try await store.ban(userId: userId)
+                // Like Telegram, with Undo.
+                let message = String(localized: .toastUserBanned(entry.messageSenderName ?? ""))
+                toastAction = ToastAction(title: .toastUndo, message: message) {
+                    undoBan(userId: userId, previous: previous)
+                }
+                toast = message
             } catch {
-                errorMessage = telegramErrorDescription(error)
+                showsError = true
+            }
+        }
+    }
+
+    private func undoBan(userId: Int64, previous: ChatMemberStatus?) {
+        Task {
+            do {
+                try await store.undoBan(userId: userId, previous: previous)
+            } catch {
                 showsError = true
             }
         }
@@ -214,7 +291,6 @@ struct ChatInfoRecentActionsView: View {
                 try await store.reportFalsePositive(messageId: messageId)
                 toast = String(localized: .toastFalsePositiveReported)
             } catch {
-                errorMessage = telegramErrorDescription(error)
                 showsError = true
             }
         }

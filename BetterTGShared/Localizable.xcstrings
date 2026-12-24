@@ -32273,18 +32273,6 @@
         }
       }
     },
-    "recentActionChannelLinkRemoved" : {
-      "comment" : "Recent Actions: someone removed a channel's public link. %@ is who.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ removed channel link"
-          }
-        }
-      }
-    },
     "recentActionChannelLinksChanged" : {
       "comment" : "Recent Actions: someone changed a channel's public links, listed below. %@ is who.",
       "extractionState" : "manual",
@@ -32297,14 +32285,38 @@
         }
       }
     },
-    "recentActionChannelRenamed" : {
-      "comment" : "Line on a group or channel's Recent Actions screen. %1$@ is the person who did it, %2$@ the new name.",
+    "recentActionChannelPhotoChanged" : {
+      "comment" : "Line on a group or channel's Recent Actions screen. Like Telegram, it doesn't say who did it.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ renamed the channel to “%2$@”"
+            "value" : "Channel photo updated"
+          }
+        }
+      }
+    },
+    "recentActionChannelPhotoRemoved" : {
+      "comment" : "Line on a group or channel's Recent Actions screen. Like Telegram, it doesn't say who did it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Channel photo removed"
+          }
+        }
+      }
+    },
+    "recentActionChannelTitleUpdated" : {
+      "comment" : "Line on a group or channel's Recent Actions screen. %@ is the channel's new name. Like Telegram, it doesn't say who did it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Channel renamed to “%@”"
           }
         }
       }
@@ -32317,6 +32329,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ unlinked this group from %2$@"
+          }
+        }
+      }
+    },
+    "recentActionChannelVideoChanged" : {
+      "comment" : "Line on a group or channel's Recent Actions screen. The channel's photo is now a video. Like Telegram, it doesn't say who did it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Channel video updated"
+          }
+        }
+      }
+    },
+    "recentActionCustomEmoji" : {
+      "comment" : "Recent Actions: a custom emoji, written as the standard emoji Telegram pairs with it. %@ is that emoji.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (custom emoji)"
           }
         }
       }
@@ -32405,18 +32441,6 @@
         }
       }
     },
-    "recentActionEmojiStatusChanged" : {
-      "comment" : "Line on a group or channel's Recent Actions screen. %@ is the person who did it.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ changed the channel status"
-          }
-        }
-      }
-    },
     "recentActionEmojiStatusRemoved" : {
       "comment" : "Line on a group or channel's Recent Actions screen. %@ is the person who did it.",
       "extractionState" : "manual",
@@ -32425,6 +32449,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ removed the channel status"
+          }
+        }
+      }
+    },
+    "recentActionEmojiStatusSet" : {
+      "comment" : "Line on a group or channel's Recent Actions screen. %1$@ is the person who did it, %2$@ the new status's emoji.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ changed the channel status to %2$@"
+          }
+        }
+      }
+    },
+    "recentActionEmptyLink" : {
+      "comment" : "Recent Actions: shown in place of a public link when the group or channel no longer has one.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empty"
           }
         }
       }
@@ -32465,6 +32513,30 @@
         }
       }
     },
+    "recentActionGroupPhotoChanged" : {
+      "comment" : "Line on a group or channel's Recent Actions screen. %@ is the person who did it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ changed group photo"
+          }
+        }
+      }
+    },
+    "recentActionGroupPhotoRemoved" : {
+      "comment" : "Line on a group or channel's Recent Actions screen. %@ is the person who did it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ removed group photo"
+          }
+        }
+      }
+    },
     "recentActionGroupRenamed" : {
       "comment" : "Line on a group or channel's Recent Actions screen. %1$@ is the person who did it, %2$@ the new name.",
       "extractionState" : "manual",
@@ -32472,7 +32544,31 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ renamed the group to “%2$@”"
+            "value" : "%1$@ changed group name to “%2$@”"
+          }
+        }
+      }
+    },
+    "recentActionGroupVideoChanged" : {
+      "comment" : "Line on a group or channel's Recent Actions screen. %@ is the person who did it; the group's photo is now a video.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ changed group video"
+          }
+        }
+      }
+    },
+    "recentActionHideAll" : {
+      "comment" : "Recent Actions: folds the messages deleted at once again. Lowercase, as it follows a sentence.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hide all"
           }
         }
       }
@@ -32669,18 +32765,6 @@
         }
       }
     },
-    "recentActionLinkRemoved" : {
-      "comment" : "Line on a group or channel's Recent Actions screen. %@ is the person who did it.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ removed group link"
-          }
-        }
-      }
-    },
     "recentActionLiveStreamEnded" : {
       "comment" : "Line on a group or channel's Recent Actions screen. %@ is the person who did it.",
       "extractionState" : "manual",
@@ -32717,18 +32801,6 @@
         }
       }
     },
-    "recentActionLocationRemoved" : {
-      "comment" : "Line on a group or channel's Recent Actions screen. %@ is the person who did it.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ removed the group location"
-          }
-        }
-      }
-    },
     "recentActionManyDeleted" : {
       "comment" : "Recent Actions: one admin deleted several messages at once. The first %@ is the admin, the second how many messages, the third whose they were.",
       "extractionState" : "manual",
@@ -32737,6 +32809,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ deleted %2$@ from %3$@"
+          }
+        }
+      }
+    },
+    "recentActionManyDeletedMore" : {
+      "comment" : "Recent Actions: a line for many messages deleted at once that can be folded. The first %@ is the line, e.g. “Anna deleted 5 messages from Ben”, the second is “show all” or “hide all”.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@  %2$@"
           }
         }
       }
@@ -32837,18 +32921,6 @@
         }
       }
     },
-    "recentActionOriginalCaption" : {
-      "comment" : "Recent Actions: the caption before it was edited. %@ is the caption.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Original caption: %@"
-          }
-        }
-      }
-    },
     "recentActionOriginalMessage" : {
       "comment" : "Below an edited message on the Recent Actions screen: the message before the edit.",
       "extractionState" : "manual",
@@ -32921,30 +32993,6 @@
         }
       }
     },
-    "recentActionPhotoChanged" : {
-      "comment" : "Line on a group or channel's Recent Actions screen. %@ is the person who did it.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ changed the photo"
-          }
-        }
-      }
-    },
-    "recentActionPhotoRemoved" : {
-      "comment" : "Line on a group or channel's Recent Actions screen. %@ is the person who did it.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ removed the photo"
-          }
-        }
-      }
-    },
     "recentActionPollStopped" : {
       "comment" : "Line on a group or channel's Recent Actions screen. %@ is the person who did it; the poll shows below.",
       "extractionState" : "manual",
@@ -32977,6 +33025,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Previous link: %@"
+          }
+        }
+      }
+    },
+    "recentActionPreviousLinks" : {
+      "comment" : "Below changed public links on the Recent Actions screen: the links before, one per line.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous links: %@"
           }
         }
       }
@@ -33221,6 +33281,18 @@
         }
       }
     },
+    "recentActionRightEditTag" : {
+      "comment" : "Recent Actions: one member's right to edit their own member tag, in a list of changed restrictions.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit Member Tag"
+          }
+        }
+      }
+    },
     "recentActionRightEditTags" : {
       "comment" : "Recent Actions: the right to edit member tags, in a list of changed rights.",
       "extractionState" : "manual",
@@ -33425,6 +33497,78 @@
         }
       }
     },
+    "recentActionShowAll" : {
+      "comment" : "Recent Actions: shows all the messages deleted at once. Lowercase, as it follows a sentence.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "show all"
+          }
+        }
+      }
+    },
+    "recentActionTagChangedOwn" : {
+      "comment" : "Line on a group or channel's Recent Actions screen. %@ is the person who changed their own member tag; the tag follows below.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ changed member tag:"
+          }
+        }
+      }
+    },
+    "recentActionTopicChangedIcon" : {
+      "comment" : "Line on a group or channel's Recent Actions screen. %1$@ is the person who did it, %2$@ the topic, %3$@ its new icon's emoji.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ changed topic %2$@ icon to %3$@"
+          }
+        }
+      }
+    },
+    "recentActionTopicRemovedIcon" : {
+      "comment" : "Line on a group or channel's Recent Actions screen. %1$@ is the person who did it, %2$@ the topic.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ removed topic %2$@ icon"
+          }
+        }
+      }
+    },
+    "recentActionTopicRenamedWithIcon" : {
+      "comment" : "Line on a group or channel's Recent Actions screen. %1$@ is the person who did it, %2$@ the topic's old name, %3$@ its new name, %4$@ its new icon's emoji.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ renamed topic %2$@ to %3$@ and changed icon to %4$@"
+          }
+        }
+      }
+    },
+    "recentActionTopicRenamedWithRemovedIcon" : {
+      "comment" : "Line on a group or channel's Recent Actions screen. %1$@ is the person who did it, %2$@ the topic's old name, %3$@ its new name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ renamed topic %2$@ to %3$@ and removed icon"
+          }
+        }
+      }
+    },
     "recentActionsAllActionsSubtitle" : {
       "comment" : "Subtitle of the Recent Actions screen when nothing is filtered out.",
       "extractionState" : "manual",
@@ -33445,6 +33589,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Show Actions by All Admins"
+          }
+        }
+      }
+    },
+    "recentActionsAntiSpamText" : {
+      "comment" : "Note shown on tapping Telegram's anti-spam in Recent Actions, saying where its settings are.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can manage anti-spam settings in Group Info > Administrators."
+          }
+        }
+      }
+    },
+    "recentActionsAntiSpamTitle" : {
+      "comment" : "Title of the note shown on tapping Telegram's anti-spam in Recent Actions.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telegram Anti-Spam"
           }
         }
       }
@@ -33516,7 +33684,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No service actions were taken by the channel members and admins in the last 48 hours."
+            "value" : "No service actions were taken by the channel's admins in the last 48 hours."
           }
         }
       }
@@ -33541,18 +33709,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No actions here yet"
-          }
-        }
-      }
-    },
-    "recentActionsFilter" : {
-      "comment" : "Toolbar button on the Recent Actions screen, and the title of the screen it opens to choose which actions show.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filter"
           }
         }
       }
@@ -33857,18 +34013,6 @@
         }
       }
     },
-    "recentActionsNoneFoundMessage" : {
-      "comment" : "Message on the Recent Actions screen when nothing matches the filter.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No recent actions that match your query have been found."
-          }
-        }
-      }
-    },
     "recentActionsNoneFoundQueryMessage" : {
       "comment" : "Shown when a Recent Actions search finds nothing. %@ is what was searched for.",
       "extractionState" : "manual",
@@ -33893,14 +34037,14 @@
         }
       }
     },
-    "recentActionsOpenLink" : {
+    "recentActionsOpen" : {
       "comment" : "Menu item on a Recent Actions entry that opens the link it mentions.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Link"
+            "value" : "Open"
           }
         }
       }
@@ -33961,6 +34105,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ removed group sticker set"
+          }
+        }
+      }
+    },
+    "recentActionsSettings" : {
+      "comment" : "Bottom button on the Recent Actions screen that opens the choice of which actions and admins show.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings"
           }
         }
       }
@@ -34061,18 +34217,6 @@
         }
       }
     },
-    "recentActionTagRemoved" : {
-      "comment" : "Line on a group or channel's Recent Actions screen. %1$@ is the person who did it, %2$@ the member.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ removed the tag of %2$@"
-          }
-        }
-      }
-    },
     "recentActionTopicClosed" : {
       "comment" : "Line on a group or channel's Recent Actions screen. %1$@ is the person who did it, %2$@ the topic.",
       "extractionState" : "manual",
@@ -34105,18 +34249,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ deleted topic %2$@"
-          }
-        }
-      }
-    },
-    "recentActionTopicEdited" : {
-      "comment" : "Line on a group or channel's Recent Actions screen. %1$@ is the person who did it, %2$@ the topic.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ edited topic %2$@"
           }
         }
       }
@@ -40548,6 +40680,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Text copied to clipboard"
+          }
+        }
+      }
+    },
+    "toastUndo" : {
+      "comment" : "Button on a short confirmation that undoes what was just done, such as banning someone.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo"
           }
         }
       }

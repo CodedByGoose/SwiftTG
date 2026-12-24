@@ -15,7 +15,8 @@ import Foundation
 
     // MARK: Internal
 
-    func entry(_ event: ChatEvent) async -> TelegramChatEventEntry {
+    /// Nil for an action Telegram doesn't show, such as the former owner losing ownership.
+    func entry(_ event: ChatEvent) async -> TelegramChatEventEntry? {
         var entry = TelegramChatEventEntry(
             id: event.id.rawValue,
             date: Date(timeIntervalSince1970: TimeInterval(event.date)),
@@ -28,7 +29,9 @@ import Foundation
         if let userId = entry.actorUserId, await userId == antiSpamBotUserId() {
             entry.isAntiSpam = true
         }
-        let description = await describe(event.action, actor: entry.actorName, entry: &entry)
+        guard let description = await describe(event.action, actor: entry.actorName, entry: &entry) else {
+            return nil
+        }
         entry.summary = description.summary
         entry.detail = description.detail
         entry.previous = description.previous
@@ -49,6 +52,8 @@ import Foundation
     private var chatTitles = [Int64: String]()
     private var usernames = [Int64: String]()
     private var cachedAntiSpamBotUserId: Int64?
+    /// Custom emoji ids and the standard emoji Telegram pairs with them.
+    private var customEmojis = [TdInt64: String]()
 
     /// What a restricted member may do; everything for anyone else.
     private static func restrictedPermissions(_ status: ChatMemberStatus)
@@ -68,7 +73,14 @@ import Foundation
 
     /// Telegram's list of permission changes: "-" for what's now forbidden, "+" for what's allowed.
     /// Like Unigram, media changes are listed by type; Telegram-iOS doesn't show them.
-    private static func permissionChanges(from old: ChatPermissions?, to new: ChatPermissions?) -> [String] {
+    /// `wasBanned`: everything was forbidden before. `forMember`: one member's restrictions, where
+    /// Telegram says "Edit Member Tag" rather than "Edit Member Tags".
+    private static func permissionChanges(
+        from old: ChatPermissions?,
+        to new: ChatPermissions?,
+        wasBanned: Bool = false,
+        forMember: Bool = false,
+    ) -> [String] {
         let names: [(KeyPath<ChatPermissions, Bool>, LocalizedStringResource)] = [
             (\.canSendBasicMessages, .recentActionRightSendMessages),
             (\.canSendPhotos, .chatPermissionsSendPhotos),
@@ -82,14 +94,14 @@ import Foundation
             (\.canSendPolls, .recentActionRightSendPolls),
             (\.canReactToMessages, .recentActionRightSendReactions),
             (\.canInviteUsers, .recentActionRightAddMembers),
-            (\.canEditTag, .recentActionRightEditTags),
+            (\.canEditTag, forMember ? .recentActionRightEditTag : .recentActionRightEditTags),
             (\.canPinMessages, .recentActionRightPinMessages),
             (\.canCreateTopics, .recentActionRightManageTopics),
             (\.canChangeInfo, .recentActionRightChangeInfo),
         ]
         var lines = [String]()
         for (keyPath, name) in names {
-            let was = old?[keyPath: keyPath] ?? true
+            let was = !wasBanned && (old?[keyPath: keyPath] ?? true)
             let now = new?[keyPath: keyPath] ?? true
             if was, !now {
                 lines.append(String(localized: .recentActionRightRemoved(String(localized: name))))
@@ -173,30 +185,43 @@ import Foundation
         return text?.isEmpty == false ? text : nil
     }
 
+    /// The file a message's media is, to tell a new caption from new media.
+    private static func mediaFileId(_ content: MessageContent) -> String? {
+        switch content {
+        case .messagePhoto(let value): value.photo.sizes.last?.photo.remote.uniqueId
+        case .messageVideo(let value): value.video.video.remote.uniqueId
+        case .messageAnimation(let value): value.animation.animation.remote.uniqueId
+        case .messageDocument(let value): value.document.document.remote.uniqueId
+        case .messageAudio(let value): value.audio.audio.remote.uniqueId
+        case .messageVoiceNote(let value): value.voiceNote.voice.remote.uniqueId
+        default: nil
+        }
+    }
+
+    /// An invite link as Telegram writes it in Recent Actions: the link, without "https://".
+    private static func inviteLinkText(_ link: ChatInviteLink) -> String {
+        link.inviteLink.replacingOccurrences(of: "https://", with: "")
+    }
+
     // swiftlint:disable:next cyclomatic_complexity function_body_length
     private func describe(
         _ action: ChatEventAction,
         actor: String,
         entry: inout TelegramChatEventEntry,
-    ) async -> Description {
+    ) async -> Description? {
         switch action {
         case .chatEventMessageEdited(let value):
             await attach(value.newMessage, to: &entry)
-            let isText =
-                if case .messageText = value.newMessage.content {
-                    true
-                } else {
-                    false
-                }
+            // Like Telegram: "caption" only when the media itself stayed the same.
+            let oldFile = Self.mediaFileId(value.oldMessage.content)
+            let isCaption = oldFile != nil && oldFile == Self.mediaFileId(value.newMessage.content)
             let old = telegramMessageContentDescription(value.oldMessage)
             return Description(
-                summary: String(localized: isText
-                    ? .recentActionMessageEdited(actor)
-                    : .recentActionCaptionEdited(actor)),
+                summary: String(localized: isCaption
+                    ? .recentActionCaptionEdited(actor)
+                    : .recentActionMessageEdited(actor)),
                 detail: telegramMessageContentDescription(value.newMessage),
-                previous: String(localized: isText
-                    ? .recentActionOriginalMessage(old)
-                    : .recentActionOriginalCaption(old)),
+                previous: String(localized: .recentActionOriginalMessage(old)),
             )
         case .chatEventMessageDeleted(let value):
             await attach(value.message, to: &entry)
@@ -228,26 +253,27 @@ import Foundation
                     ? .recentActionJoinedChannel(actor)
                     : .recentActionJoinedGroup(actor)))
         case .chatEventMemberJoinedByInviteLink(let value):
-            entry.url = URL(string: value.inviteLink.inviteLink)
-            let title = telegramInviteLinkTitle(value.inviteLink)
+            attach(value.inviteLink, to: &entry)
+            let title = Self.inviteLinkText(value.inviteLink)
             return Description(summary: String(localized: value.viaChatFolderInviteLink
                     ? .recentActionJoinedViaFolderLink(actor, title)
                     : .recentActionJoinedViaLink(actor, title)))
         case .chatEventMemberJoinedByRequest(let value):
             let approver = await userName(value.approverUserId)
             if let link = value.inviteLink {
-                entry.url = URL(string: link.inviteLink)
+                attach(link, to: &entry)
                 return Description(summary: String(localized: .recentActionJoinedViaRequestLink(
                     actor,
-                    telegramInviteLinkTitle(link),
+                    Self.inviteLinkText(link),
                     approver,
                 )))
             }
             return Description(summary: String(localized: .recentActionJoinedViaRequest(actor, approver)))
         case .chatEventMemberInvited(let value):
+            // Like Telegram, without their @username.
             return await Description(summary: String(localized: .recentActionInvited(
                 actor,
-                mention(value.userId, in: &entry),
+                mention(value.userId, withUsername: false, in: &entry),
             )))
         case .chatEventMemberLeft:
             return Description(summary: String(localized: isChannel
@@ -264,19 +290,24 @@ import Foundation
                 }
             return restriction(value, actor: actor, member: member)
         case .chatEventMemberTagChanged(let value):
+            // Like Telegram, a removed tag reads the same, with no tag below.
+            let tag = value.newTag.isEmpty ? nil : value.newTag
+            if value.userId == entry.actorUserId {
+                return Description(summary: String(localized: .recentActionTagChangedOwn(actor)), detail: tag)
+            }
             let member = await mention(value.userId, in: &entry)
-            return value.newTag.isEmpty
-                ? Description(summary: String(localized: .recentActionTagRemoved(actor, member)))
-                : Description(summary: String(localized: .recentActionTagChanged(actor, member)), detail: value.newTag)
+            return Description(summary: String(localized: .recentActionTagChanged(actor, member)), detail: tag)
         case .chatEventMemberSubscriptionExtended:
             return Description(summary: String(localized: .recentActionSubscriptionExtended(actor)))
         case .chatEventAvailableReactionsChanged(let value):
-            return Description(summary: reactions(value.newAvailableReactions, actor: actor))
+            return await Description(summary: reactions(value.newAvailableReactions, actor: actor))
         case .chatEventBackgroundChanged(let value):
             return Description(summary: value.newBackground == nil
                 ? String(localized: .recentActionBackgroundRemoved(actor))
                 : String(localized: .recentActionBackgroundChanged(actor)))
         case .chatEventDescriptionChanged(let value):
+            // Like Telegram, the new description can be copied.
+            entry.messageText = value.newDescription.isEmpty ? nil : value.newDescription
             return Description(
                 summary: String(localized: isChannel
                     ? .recentActionChannelDescriptionChanged(actor)
@@ -287,16 +318,26 @@ import Foundation
                     : String(localized: .recentActionPreviousDescription(value.oldDescription)),
             )
         case .chatEventEmojiStatusChanged(let value):
-            return Description(summary: value.newEmojiStatus == nil
-                ? String(localized: .recentActionEmojiStatusRemoved(actor))
-                : String(localized: .recentActionEmojiStatusChanged(actor)))
+            // Like Telegram, the new status's emoji.
+            guard let status = value.newEmojiStatus else {
+                return Description(summary: String(localized: .recentActionEmojiStatusRemoved(actor)))
+            }
+            let emojiId =
+                switch status.type {
+                case .emojiStatusTypeCustomEmoji(let type): type.customEmojiId
+                case .emojiStatusTypeUpgradedGift(let type): type.modelCustomEmojiId
+                }
+            return await Description(summary: String(localized: .recentActionEmojiStatusSet(
+                actor,
+                customEmojiText(emojiId),
+            )))
         case .chatEventLinkedChatChanged(let value):
             return await Description(summary: linkedChat(value, actor: actor))
         case .chatEventLocationChanged(let value):
-            if let location = value.newLocation {
-                return Description(summary: String(localized: .recentActionLocationChanged(actor, location.address)))
-            }
-            return Description(summary: String(localized: .recentActionLocationRemoved(actor)))
+            // Like Telegram, a removed location isn't shown.
+            guard let location = value.newLocation else { return nil }
+            let address = location.address.replacingOccurrences(of: "\n", with: ", ")
+            return Description(summary: String(localized: .recentActionLocationChanged(actor, address)))
         case .chatEventMessageAutoDeleteTimeChanged(let value):
             if value.newMessageAutoDeleteTime == 0 {
                 return Description(summary: String(localized: .recentActionAutoDeleteOff(actor)))
@@ -311,9 +352,16 @@ import Foundation
                 detail: changes.isEmpty ? nil : changes.joined(separator: "\n"),
             )
         case .chatEventPhotoChanged(let value):
-            return Description(summary: value.newPhoto == nil
-                ? String(localized: .recentActionPhotoRemoved(actor))
-                : String(localized: .recentActionPhotoChanged(actor)))
+            // Like Telegram: a video when the photo moves, and channels without who did it.
+            let isVideo = value.newPhoto?.animation != nil
+            if isChannel {
+                return Description(summary: String(localized: value.newPhoto == nil
+                        ? .recentActionChannelPhotoRemoved
+                        : isVideo ? .recentActionChannelVideoChanged : .recentActionChannelPhotoChanged))
+            }
+            return Description(summary: String(localized: value.newPhoto == nil
+                    ? .recentActionGroupPhotoRemoved(actor)
+                    : isVideo ? .recentActionGroupVideoChanged(actor) : .recentActionGroupPhotoChanged(actor)))
         case .chatEventSlowModeDelayChanged(let value):
             return Description(summary: value.newSlowModeDelay == 0
                 ? String(localized: .recentActionSlowModeOff(actor))
@@ -332,26 +380,32 @@ import Foundation
                 ? String(localized: .recentActionEmojiPackRemoved(actor))
                 : String(localized: .recentActionEmojiPackChanged(actor)))
         case .chatEventTitleChanged(let value):
+            // Like Telegram, channels without who did it.
             return Description(summary: String(localized: isChannel
-                    ? .recentActionChannelRenamed(actor, value.newTitle)
+                    ? .recentActionChannelTitleUpdated(value.newTitle)
                     : .recentActionGroupRenamed(actor, value.newTitle)))
         case .chatEventUsernameChanged(let value):
             if !value.newUsername.isEmpty {
                 entry.url = URL(string: telegramPublicLink(username: value.newUsername))
+                entry.messageText = telegramPublicLink(username: value.newUsername)
             }
             return username(new: value.newUsername, old: value.oldUsername, actor: actor)
         case .chatEventActiveUsernamesChanged(let value):
-            if value.newUsernames.isEmpty {
-                return Description(summary: String(localized: isChannel
-                        ? .recentActionChannelLinkRemoved(actor)
-                        : .recentActionLinkRemoved(actor)))
-            }
+            // Like Telegram: "Empty" when there are none left, and the links before.
+            let links = value.newUsernames.map(telegramPublicLink(username:)).joined(separator: "\n")
+            let oldLinks = value.oldUsernames.map(telegramPublicLink(username:)).joined(separator: "\n")
             entry.url = value.newUsernames.first.flatMap { URL(string: telegramPublicLink(username: $0)) }
+            entry.messageText = links.isEmpty ? nil : links
             return Description(
                 summary: String(localized: isChannel
                     ? .recentActionChannelLinksChanged(actor)
                     : .recentActionGroupLinksChanged(actor)),
-                detail: value.newUsernames.map(telegramPublicLink(username:)).joined(separator: "\n"),
+                detail: links.isEmpty ? String(localized: .recentActionEmptyLink) : links,
+                previous: value.oldUsernames.isEmpty
+                    ? nil
+                    : String(localized: value.oldUsernames.count == 1
+                        ? .recentActionPreviousLink(oldLinks)
+                        : .recentActionPreviousLinks(oldLinks)),
             )
         case .chatEventAccentColorChanged:
             return Description(summary: String(localized: .recentActionNameColourChanged(actor)))
@@ -386,22 +440,22 @@ import Foundation
                 ? String(localized: .recentActionTranslationOn(actor))
                 : String(localized: .recentActionTranslationOff(actor)))
         case .chatEventInviteLinkEdited(let value):
-            entry.url = URL(string: value.newInviteLink.inviteLink)
+            attach(value.newInviteLink, to: &entry)
             return Description(summary: String(localized: .recentActionInviteLinkEdited(
                 actor,
-                telegramInviteLinkTitle(value.newInviteLink),
+                Self.inviteLinkText(value.newInviteLink),
             )))
         case .chatEventInviteLinkRevoked(let value):
-            entry.url = URL(string: value.inviteLink.inviteLink)
+            attach(value.inviteLink, to: &entry)
             return Description(summary: String(localized: .recentActionInviteLinkRevoked(
                 actor,
-                telegramInviteLinkTitle(value.inviteLink),
+                Self.inviteLinkText(value.inviteLink),
             )))
         case .chatEventInviteLinkDeleted(let value):
-            entry.url = URL(string: value.inviteLink.inviteLink)
+            attach(value.inviteLink, to: &entry)
             return Description(summary: String(localized: .recentActionInviteLinkDeleted(
                 actor,
-                telegramInviteLinkTitle(value.inviteLink),
+                Self.inviteLinkText(value.inviteLink),
             )))
         case .chatEventVideoChatCreated:
             return Description(summary: String(localized: isChannel
@@ -431,11 +485,23 @@ import Foundation
         case .chatEventForumTopicCreated(let value):
             return Description(summary: String(localized: .recentActionTopicCreated(actor, value.topicInfo.name)))
         case .chatEventForumTopicEdited(let value):
+            // Like Telegram; any other change reads as a rename.
             let old = value.oldTopicInfo.name
             let new = value.newTopicInfo.name
-            return Description(summary: old == new
-                ? String(localized: .recentActionTopicEdited(actor, new))
-                : String(localized: .recentActionTopicRenamed(actor, old, new)))
+            let oldIcon = value.oldTopicInfo.icon.customEmojiId
+            let newIcon = value.newTopicInfo.icon.customEmojiId
+            if oldIcon != newIcon, newIcon.rawValue == 0 {
+                return Description(summary: old == new
+                    ? String(localized: .recentActionTopicRemovedIcon(actor, new))
+                    : String(localized: .recentActionTopicRenamedWithRemovedIcon(actor, old, new)))
+            }
+            if oldIcon != newIcon {
+                let icon = await customEmojiText(newIcon)
+                return Description(summary: old == new
+                    ? String(localized: .recentActionTopicChangedIcon(actor, new, icon))
+                    : String(localized: .recentActionTopicRenamedWithIcon(actor, old, new, icon)))
+            }
+            return Description(summary: String(localized: .recentActionTopicRenamed(actor, old, new)))
         case .chatEventForumTopicToggleIsClosed(let value):
             return Description(summary: value.topicInfo.isClosed
                 ? String(localized: .recentActionTopicClosed(actor, value.topicInfo.name))
@@ -458,20 +524,52 @@ import Foundation
     }
 
     /// Like Telegram: ownership moving, someone promoted or demoted, or which privileges changed.
-    private func promotion(_ value: ChatEventMemberPromoted, actor: String, member: String) -> Description {
-        if case .chatMemberStatusCreator = value.newStatus {
+    private func promotion(_ value: ChatEventMemberPromoted, actor: String, member: String) -> Description? {
+        switch (value.oldStatus, value.newStatus) {
+        case (.chatMemberStatusCreator, .chatMemberStatusCreator(let new)):
+            // Only Remain Anonymous can change for the owner, and only groups show it.
+            guard case .chatMemberStatusCreator(let old) = value.oldStatus,
+                  !isChannel, old.isAnonymous != new.isAnonymous else { return nil }
+            let right = String(localized: .recentActionRightRemainAnonymous)
+            return Description(
+                summary: String(localized: .recentActionAdminRightsChanged(actor, member)),
+                detail: String(localized: new.isAnonymous
+                    ? .recentActionRightAdded(right)
+                    : .recentActionRightRemoved(right)),
+            )
+        case (.chatMemberStatusCreator, _):
+            // Telegram hides the former owner's entry after ownership moves.
+            return nil
+        case (_, .chatMemberStatusCreator):
             return Description(summary: String(localized: .recentActionOwnershipTransferred(actor, member)))
+        default:
+            break
         }
+        let names = Self.adminRightNames(isChannel: isChannel)
         let old = Self.adminRights(value.oldStatus)
         let new = Self.adminRights(value.newStatus)
-        let changes = Self.rightChanges(Self.adminRightNames(isChannel: isChannel), old: old, new: new)
-        let summary =
-            switch (old != nil, new != nil) {
-            case (false, true): String(localized: .recentActionPromoted(actor, member))
-            case (true, false): String(localized: .recentActionDemoted(actor, member))
-            default: String(localized: .recentActionAdminRightsChanged(actor, member))
+        let hadRights = old.map { rights in names.contains { rights[keyPath: $0.0] } } ?? false
+        let hasRights = new.map { rights in names.contains { rights[keyPath: $0.0] } } ?? false
+        // Promoted or demoted only without any privileges; losing them all is demoted, without a list.
+        switch (hadRights, hasRights) {
+        case (false, false):
+            if old == nil, new != nil {
+                return Description(summary: String(localized: .recentActionPromoted(actor, member)))
             }
-        return Description(summary: summary, detail: changes.isEmpty ? nil : changes.joined(separator: "\n"))
+            if old != nil, new == nil {
+                return Description(summary: String(localized: .recentActionDemoted(actor, member)))
+            }
+            return nil
+        case (true, false):
+            return Description(summary: String(localized: .recentActionDemoted(actor, member)))
+        default:
+            let changes = Self.rightChanges(names, old: old, new: new)
+            guard !changes.isEmpty else { return nil }
+            return Description(
+                summary: String(localized: .recentActionAdminRightsChanged(actor, member)),
+                detail: changes.joined(separator: "\n"),
+            )
+        }
     }
 
     /// Like Telegram: banned, unbanned, or until when and which permissions changed.
@@ -479,14 +577,21 @@ import Foundation
         if case .chatMemberStatusBanned = value.newStatus {
             return Description(summary: String(localized: .recentActionBanned(actor, member)))
         }
-        if case .chatMemberStatusBanned = value.oldStatus {
+        // Like Telegram, only channels say unbanned; a group lists what's allowed again.
+        let wasBanned =
+            if case .chatMemberStatusBanned = value.oldStatus {
+                true
+            } else {
+                false
+            }
+        if wasBanned, isChannel {
             return Description(summary: String(localized: .recentActionUnbanned(actor, member)))
         }
         let old = Self.restrictedPermissions(value.oldStatus)
         let new = Self.restrictedPermissions(value.newStatus)
         // Like Telegram: until when, or "now:" when only the end changed.
         var lines = [String]()
-        let isChanged = old.permissions != new.permissions
+        let isChanged = wasBanned || old.permissions != new.permissions
         if case .chatMemberStatusRestricted(let restricted) = value.newStatus, restricted.restrictedUntilDate != 0 {
             let date = Date(timeIntervalSince1970: TimeInterval(restricted.restrictedUntilDate))
                 .formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute())
@@ -497,7 +602,15 @@ import Foundation
             let forever = String(localized: .recentActionRestrictedForever)
             lines.append(isChanged ? forever : String(localized: .recentActionRestrictedNow(forever)))
         }
-        lines += Self.permissionChanges(from: old.permissions, to: new.permissions)
+        if wasBanned {
+            lines.append(String(localized: .recentActionRightAdded(String(localized: .recentActionRightReadMessages))))
+        }
+        lines += Self.permissionChanges(
+            from: old.permissions,
+            to: new.permissions,
+            wasBanned: wasBanned,
+            forMember: true,
+        )
         let summary = String(localized: new.isRestricted
             ? .recentActionRestrictionsChanged(actor, member)
             : .recentActionRestrictionsRemoved(actor, member))
@@ -514,15 +627,39 @@ import Foundation
         entry.messageSenderName = await name(of: message.senderId)
     }
 
+    /// An invite link an entry is about, which it opens like Telegram.
+    private func attach(_ link: ChatInviteLink, to entry: inout TelegramChatEventEntry) {
+        entry.url = URL(string: link.inviteLink)
+        entry.isPrimaryInviteLink = link.isPrimary
+        entry.inviteLinkCreatorUserId = link.creatorUserId
+    }
+
     /// A member's name, with their @username like Telegram, remembered as what the entry is about.
-    private func mention(_ userId: Int64, in entry: inout TelegramChatEventEntry) async -> String {
+    private func mention(
+        _ userId: Int64,
+        withUsername: Bool = true,
+        in entry: inout TelegramChatEventEntry,
+    ) async -> String {
         let name = await userName(userId)
         entry.memberUserId = userId
         entry.memberName = name
-        if let username = usernames[userId] {
+        if withUsername, let username = usernames[userId] {
             return String(localized: .recentActionNameWithUsername(name, "@\(username)"))
         }
         return name
+    }
+
+    /// A custom emoji as text: the standard emoji Telegram pairs with it, said to be custom.
+    private func customEmojiText(_ id: TdInt64) async -> String {
+        if customEmojis[id] == nil,
+           let sticker = try? await service.getCustomEmojiStickers(customEmojiIds: [id]).stickers.first
+        {
+            customEmojis[id] = sticker.emoji
+        }
+        guard let emoji = customEmojis[id] else {
+            return String(localized: .reactionCustomEmoji)
+        }
+        return String(localized: .recentActionCustomEmoji(emoji))
     }
 
     private func antiSpamBotUserId() async -> Int64? {
@@ -535,14 +672,22 @@ import Foundation
         return cachedAntiSpamBotUserId
     }
 
-    private func reactions(_ reactions: ChatAvailableReactions, actor: String) -> String {
+    private func reactions(_ reactions: ChatAvailableReactions, actor: String) async -> String {
         switch reactions {
         case .chatAvailableReactionsAll:
             return String(localized: .recentActionReactionsAll(actor))
         case .chatAvailableReactionsSome(let some) where some.reactions.isEmpty:
             return String(localized: .recentActionReactionsOff(actor))
         case .chatAvailableReactionsSome(let some):
-            let list = some.reactions.map(telegramReactionName).formatted(.list(type: .and))
+            // Like Telegram: run together, without the paid star.
+            var list = ""
+            for reaction in some.reactions {
+                switch reaction {
+                case .reactionTypeEmoji(let emoji): list += emoji.emoji
+                case .reactionTypeCustomEmoji(let custom): await list += customEmojiText(custom.customEmojiId)
+                case .reactionTypePaid: break
+                }
+            }
             return String(localized: .recentActionReactionsChanged(actor, list))
         }
     }
@@ -564,19 +709,12 @@ import Foundation
         let previous = old.isEmpty
             ? nil
             : String(localized: .recentActionPreviousLink(telegramPublicLink(username: old)))
-        if new.isEmpty {
-            return Description(
-                summary: String(localized: isChannel
-                    ? .recentActionChannelLinkRemoved(actor)
-                    : .recentActionLinkRemoved(actor)),
-                previous: previous,
-            )
-        }
+        // Like Telegram, a removed link reads "Empty".
         return Description(
             summary: String(localized: isChannel
                 ? .recentActionChannelLinkChanged(actor)
                 : .recentActionGroupLinkChanged(actor)),
-            detail: telegramPublicLink(username: new),
+            detail: new.isEmpty ? String(localized: .recentActionEmptyLink) : telegramPublicLink(username: new),
             previous: previous,
         )
     }

@@ -22,6 +22,10 @@ struct TelegramChatEventEntry: Identifiable, Equatable, Sendable {
     var memberName: String?
     /// A link it mentions, such as an invite link.
     var url: URL?
+    /// For an invite link: whether it's the permanent one, which Telegram offers to revoke, and
+    /// who made it, whose link screen opens otherwise.
+    var isPrimaryInviteLink = false
+    var inviteLinkCreatorUserId: Int64?
     /// A sticker set or emoji pack it mentions.
     var stickerSetId: Int64?
     /// The message it's about, for Copy, Restrict and Ban.

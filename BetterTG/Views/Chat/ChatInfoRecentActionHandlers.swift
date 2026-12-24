@@ -8,7 +8,8 @@ struct ChatInfoRecentActionHandlers {
     let canBan: (TelegramChatEventEntry) -> Bool
     let openActor: (TelegramChatEventEntry) -> Void
     let openMember: (TelegramChatEventEntry) -> Void
-    let openLink: (URL) -> Void
+    /// A link: an invite link opens Telegram's choices for it, others open as links.
+    let openLink: (TelegramChatEventEntry) -> Void
     let viewStickerSet: (Int64) -> Void
     let copy: (String) -> Void
     let restrict: (TelegramChatEventEntry) -> Void

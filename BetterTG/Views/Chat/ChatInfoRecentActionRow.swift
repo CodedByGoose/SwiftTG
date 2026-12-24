@@ -4,8 +4,8 @@ import SwiftUI
 
 /// One action on the Recent Actions screen: who did what, what it was about, and when. Tapping
 /// opens whoever acted; holding it, or VoiceOver's actions, offer what Telegram's entry links
-/// to: the person it was about, the link or sticker set, and for messages Copy, Restrict, Ban and
-/// Report False Positive.
+/// to: the person it was about, the link or sticker set, and for messages
+/// Report False Positive, Copy, Restrict and Ban.
 struct ChatInfoRecentActionRow: View {
     let entry: TelegramChatEventEntry
     /// False inside a batch of deletions, whose summary says who deleted them.
@@ -37,11 +37,8 @@ struct ChatInfoRecentActionRow: View {
         }
         .buttonStyle(.plain)
         // SwiftUI presents accessibility actions in reverse declaration order, so they're
-        // declared last to first.
+        // declared last to first. Like Telegram, Report False Positive comes first.
         .accessibilityActions {
-            if entry.isAntiSpam, entry.messageId != nil {
-                Button(.recentActionsReportFalsePositive) { handlers.reportFalsePositive(entry) }
-            }
             if handlers.canBan(entry) {
                 Button(.recentActionsBan) { handlers.ban(entry) }
                 Button(.recentActionsRestrict) { handlers.restrict(entry) }
@@ -52,19 +49,25 @@ struct ChatInfoRecentActionRow: View {
             if let stickerSetId = entry.stickerSetId {
                 Button(.recentActionsViewStickerSet) { handlers.viewStickerSet(stickerSetId) }
             }
-            if let url = entry.url {
-                Button(.recentActionsOpenLink) { handlers.openLink(url) }
+            if entry.url != nil {
+                Button(.recentActionsOpen) { handlers.openLink(entry) }
             }
             if let memberName = entry.memberName {
                 Button(memberName) { handlers.openMember(entry) }
+            }
+            if entry.isAntiSpam, entry.messageId != nil {
+                Button(.recentActionsReportFalsePositive) { handlers.reportFalsePositive(entry) }
             }
         }
         .contextMenu {
+            if entry.isAntiSpam, entry.messageId != nil {
+                Button(.recentActionsReportFalsePositive) { handlers.reportFalsePositive(entry) }
+            }
             if let memberName = entry.memberName {
                 Button(memberName) { handlers.openMember(entry) }
             }
-            if let url = entry.url {
-                Button(.recentActionsOpenLink) { handlers.openLink(url) }
+            if entry.url != nil {
+                Button(.recentActionsOpen) { handlers.openLink(entry) }
             }
             if let stickerSetId = entry.stickerSetId {
                 Button(.recentActionsViewStickerSet) { handlers.viewStickerSet(stickerSetId) }
@@ -75,9 +78,6 @@ struct ChatInfoRecentActionRow: View {
             if handlers.canBan(entry) {
                 Button(.recentActionsRestrict) { handlers.restrict(entry) }
                 Button(.recentActionsBan, role: .destructive) { handlers.ban(entry) }
-            }
-            if entry.isAntiSpam, entry.messageId != nil {
-                Button(.recentActionsReportFalsePositive) { handlers.reportFalsePositive(entry) }
             }
         }
     }
