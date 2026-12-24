@@ -356,6 +356,8 @@ protocol TelegramService: TelegramContactsSyncing, Sendable {
         stickerType: StickerType?,
     ) async throws -> Stickers
     func searchInstalledStickerSets(limit: Int?, query: String?, stickerType: StickerType?) async throws -> StickerSets
+    /// Telegram's sets matching the query, other than the installed ones.
+    func searchStickerSets(query: String?, stickerType: StickerType?) async throws -> StickerSets
     /// `searchStickers` is fundamentally emoji-driven ("stickers... that correspond to any of the
     /// given emoji") - real Telegram clients resolve a typed keyword to emoji with this call first,
     /// the same way this app's own catalog sticker search needs to.
@@ -2053,6 +2055,10 @@ extension TelegramSession: TelegramService {
         stickerType: StickerType?,
     ) async throws -> StickerSets {
         try await client.searchInstalledStickerSets(limit: limit, query: query, stickerType: stickerType)
+    }
+
+    func searchStickerSets(query: String?, stickerType: StickerType?) async throws -> StickerSets {
+        try await client.searchStickerSets(query: query, stickerType: stickerType)
     }
 
     func searchEmojis(inputLanguageCodes: [String]?, text: String?) async throws -> EmojiKeywords {

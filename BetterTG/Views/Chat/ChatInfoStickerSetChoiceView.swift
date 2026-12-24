@@ -3,9 +3,9 @@
 import SwiftUI
 import TDLibKit
 
-/// Telegram's group sticker set and group emoji pack screen: type a set's link name, or pick one
-/// of your own sets. The emoji pack goes back to Appearance as it's picked; the sticker set saves
-/// with Done.
+/// Telegram's group sticker set and group emoji pack screen: type or paste a set's link, or pick
+/// one of your own sets; the emoji pack can also be searched. The picked set opens its preview.
+/// The emoji pack goes back to Appearance as it's picked; the sticker set saves with Done.
 struct ChatInfoStickerSetChoiceView: View {
     // MARK: Lifecycle
 
@@ -28,37 +28,15 @@ struct ChatInfoStickerSetChoiceView: View {
 
     var body: some View {
         Form {
-            Section {
-                HStack(spacing: 0) {
-                    Text(verbatim: isEmoji ? "t.me/addemoji/" : "t.me/addstickers/")
-                        .foregroundStyle(.secondary)
-                    TextField(
-                        isEmoji ? .stickerSetChoiceEmojiPlaceholder : .stickerSetChoiceStickerPlaceholder,
-                        text: $name,
-                    )
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                }
-                lookupRow
-            } footer: {
-                Text(isEmoji ? .stickerSetChoiceEmojiInfo : .stickerSetChoiceStickerInfo)
-            }
-            if let installed, !installed.isEmpty {
-                Section {
-                    ForEach(installed, id: \.id) { set in
-                        ChatInfoChoiceRow(isSelected: set.id.rawValue == picked.rawValue) {
-                            pick(set)
-                        } content: {
-                            LabeledContent(set.title, value: countText(set.size))
-                        }
-                    }
-                } header: {
-                    Text(isEmoji ? .stickerSetChoiceYourEmoji : .stickerSetChoiceYourStickers)
-                }
+            if normalizedQuery.isEmpty {
+                choiceSections
+            } else {
+                searchSections
             }
         }
         .navigationTitle(Text(isEmoji ? .stickerSetChoiceEmojiTitle : .stickerSetChoiceStickerTitle))
         .navigationBarTitleDisplayMode(.inline)
+        .modifier(SearchModifier(isEnabled: isEmoji, query: $query))
         .toolbar {
             if onSave != nil {
                 ToolbarItem(placement: .confirmationAction) {
@@ -73,12 +51,45 @@ struct ChatInfoStickerSetChoiceView: View {
         }
         .task { await load() }
         .task(id: name) { await search() }
-        .alert(Text(.chatEditSaveFailed), isPresented: $showsError) {} message: {
-            Text(errorMessage ?? "")
+        .task(id: normalizedQuery) { await searchSets() }
+        .onChange(of: name) { _, newName in
+            // Like Telegram, a pasted t.me link keeps only the set's name.
+            if let stripped = strippedLink(newName) {
+                name = stripped
+            }
+        }
+        .sheet(item: $previewed) { reference in
+            TelegramStickerPackPreview(
+                reference: reference,
+                service: service,
+                chatId: 0,
+                onSelect: { _ in },
+                preview: { sticker in
+                    TelegramStickerView(sticker: sticker, service: service, maxSide: 76, playsAnimation: false)
+                },
+            )
+        }
+        .alert(Text(verbatim: ""), isPresented: $showsError) {} message: {
+            Text(.commonErrorTryLater)
         }
     }
 
     // MARK: Private
+
+    /// Like Telegram, only the emoji pack screen has search.
+    private struct SearchModifier: ViewModifier {
+        let isEnabled: Bool
+
+        @Binding var query: String
+
+        func body(content: Content) -> some View {
+            if isEnabled {
+                content.searchable(text: $query, prompt: Text(.commonSearch))
+            } else {
+                content
+            }
+        }
+    }
 
     @Environment(\.dismiss) private var dismiss
     @State private var picked: TdInt64
@@ -87,14 +98,80 @@ struct ChatInfoStickerSetChoiceView: View {
     @State private var installed: [StickerSetInfo]?
     @State private var isSaving = false
     @State private var hasLoaded = false
-    @State private var errorMessage: String?
     @State private var showsError = false
+    @State private var previewed: TelegramStickerPackReference?
+    @State private var query = ""
+    @State private var results: [StickerSetInfo]?
 
     private let isEmoji: Bool
     private let initialId: TdInt64
     private let service: any TelegramService
     private let onPick: (TdInt64) -> Void
     private let onSave: ((TdInt64) async throws -> Void)?
+
+    private var normalizedQuery: String {
+        query.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    @ViewBuilder private var choiceSections: some View {
+        Section {
+            HStack(spacing: 0) {
+                Text(verbatim: isEmoji ? "t.me/addemoji/" : "t.me/addstickers/")
+                    .foregroundStyle(.secondary)
+                TextField(
+                    isEmoji ? .stickerSetChoiceEmojiPlaceholder : .stickerSetChoiceStickerPlaceholder,
+                    text: $name,
+                )
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            }
+            lookupRow
+        } footer: {
+            Text(isEmoji ? .stickerSetChoiceEmojiInfo : .stickerSetChoiceStickerInfo)
+        }
+        if let installed, !installed.isEmpty {
+            Section {
+                ForEach(installed, id: \.id) { set in
+                    // Like Telegram, the picked set opens its preview.
+                    ChatInfoChoiceRow(isSelected: set.id.rawValue == picked.rawValue) {
+                        if set.id.rawValue == picked.rawValue {
+                            previewed = TelegramStickerPackReference(id: set.id)
+                        } else {
+                            pick(set)
+                        }
+                    } content: {
+                        LabeledContent(set.title, value: countText(set.size))
+                    }
+                }
+            } header: {
+                Text(isEmoji ? .stickerSetChoiceYourEmoji : .stickerSetChoiceYourStickers)
+            }
+        }
+    }
+
+    @ViewBuilder private var searchSections: some View {
+        if let results {
+            if results.isEmpty {
+                ContentUnavailableView(String(localized: .emojiSearchNoResults), systemImage: "magnifyingglass")
+            } else {
+                Section {
+                    ForEach(results, id: \.id) { set in
+                        Button {
+                            pick(set)
+                            query = ""
+                        } label: {
+                            LabeledContent(set.title, value: countText(set.size))
+                                .foregroundStyle(.primary)
+                                .contentShape(.rect)
+                        }
+                    }
+                }
+            }
+        } else {
+            ProgressView()
+                .frame(maxWidth: .infinity)
+        }
+    }
 
     @ViewBuilder private var lookupRow: some View {
         switch lookup {
@@ -105,14 +182,58 @@ struct ChatInfoStickerSetChoiceView: View {
                 .foregroundStyle(.secondary)
         case .notFound:
             VStack(alignment: .leading) {
-                Text(.stickerSetChoiceNotFound)
+                Text(isEmoji ? .stickerSetChoiceEmojiNotFound : .stickerSetChoiceNotFound)
                 Text(.stickerSetChoiceNotFoundHelp)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-        case .found(_, let title, let count):
-            LabeledContent(title, value: countText(count))
+        case .found(let id, let title, let count):
+            // Like Telegram: the pack opens its preview, and the X beside it clears it.
+            HStack {
+                Button {
+                    previewed = TelegramStickerPackReference(id: TdInt64(id))
+                } label: {
+                    LabeledContent(title, value: countText(count))
+                        .foregroundStyle(.primary)
+                        .contentShape(.rect)
+                }
+                Button(.stickerSetChoiceRemove, systemImage: "xmark.circle.fill") { name = "" }
+                    .labelStyle(.iconOnly)
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.borderless)
+            // For VoiceOver, one element: the pack, with Remove as its action.
+            .accessibilityElement(children: .combine)
         }
+    }
+
+    /// The set's name from a pasted t.me or telegram.me link for this kind of set, else nil.
+    private func strippedLink(_ text: String) -> String? {
+        guard text.contains("/"),
+              let url = URL(string: text) ?? URL(string: "http://" + text),
+              url.host == "t.me" || url.host == "telegram.me" else { return nil }
+        let prefix = isEmoji ? "/addemoji/" : "/addstickers/"
+        guard url.path.hasPrefix(prefix) else { return nil }
+        return String(url.path.dropFirst(prefix.count))
+    }
+
+    /// Like Telegram's emoji pack search: the user's packs, then Telegram's.
+    private func searchSets() async {
+        results = nil
+        guard !normalizedQuery.isEmpty else { return }
+        try? await Task.sleep(for: .milliseconds(300))
+        guard !Task.isCancelled else { return }
+        let type: StickerType = isEmoji ? .stickerTypeCustomEmoji : .stickerTypeRegular
+        let local = try? await service.searchInstalledStickerSets(
+            limit: 100,
+            query: normalizedQuery,
+            stickerType: type,
+        )
+        let remote = try? await service.searchStickerSets(query: normalizedQuery, stickerType: type)
+        var seen = Set<TdInt64>()
+        let found = ((local?.sets ?? []) + (remote?.sets ?? [])).filter { seen.insert($0.id).inserted }
+        guard !Task.isCancelled else { return }
+        results = found
     }
 
     private func countText(_ count: Int) -> String {
@@ -180,7 +301,6 @@ struct ChatInfoStickerSetChoiceView: View {
                 try await onSave(picked)
                 dismiss()
             } catch {
-                errorMessage = telegramErrorDescription(error)
                 showsError = true
             }
         }

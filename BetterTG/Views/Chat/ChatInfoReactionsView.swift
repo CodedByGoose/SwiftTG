@@ -1,6 +1,7 @@
 // ChatInfoReactionsView.swift
 
 import SwiftUI
+import TDLibKit
 
 /// Telegram's Reactions screen for a group or channel. Groups choose all, some or no reactions,
 /// then tick emoji; channels switch reactions on, list their reactions in the order they were
@@ -49,7 +50,7 @@ struct ChatInfoReactionsView: View {
                             Text(.chatReactionsUpdate)
                             // Like Telegram, the button says when the boost level is too low.
                             if let requiredLevel {
-                                Text(.chatReactionsLevelRequired(requiredLevel))
+                                Text(.boostLevelRequired(requiredLevel))
                                     .font(.caption)
                             }
                         }
@@ -70,8 +71,12 @@ struct ChatInfoReactionsView: View {
             await customEmoji.loadPicked(editor.draft.reactions.customEmojiIds)
         }
         .task(id: reactions.listedEmojis) { await customEmoji.loadTitles(reactions.listedEmojis) }
+        .sheet(item: $boostLevels, onDismiss: refreshBoostLevel) { store in
+            ChatInfoBoostLevelsView(store: store) { toast = $0 }
+        }
+        .toast($toast)
         .alert(Text(verbatim: ""), isPresented: $showsError) {} message: {
-            Text(errorMessage ?? "")
+            Text(.commonErrorTryLater)
         }
     }
 
@@ -81,8 +86,9 @@ struct ChatInfoReactionsView: View {
     @State private var customEmoji: TelegramCustomEmojiReactions
     @State private var showsCustomPicker = false
     @State private var isApplying = false
-    @State private var errorMessage: String?
     @State private var showsError = false
+    @State private var boostLevels: TelegramBoostLevels?
+    @State private var toast: String?
 
     private var reactions: TelegramReactionSettings { editor.draft.reactions }
 
@@ -168,8 +174,27 @@ struct ChatInfoReactionsView: View {
         }
     }
 
-    /// Update Reactions: applies, then leaves.
+    /// Like Telegram, the boost screen saying the level the custom emoji need.
+    private func showBoostLevels(_ level: Int) {
+        boostLevels = TelegramBoostLevels(
+            chatId: editor.chatId,
+            isOwner: true,
+            reason: (.customReactions(count: reactions.customEmojiIds.count), level),
+            service: service,
+        )
+    }
+
+    private func refreshBoostLevel() {
+        Task { await customEmoji.loadBoostLevel() }
+    }
+
+    /// Update Reactions: applies, then leaves. Like Telegram, too many custom emoji for the
+    /// boost level open the boost screen instead.
     private func apply() {
+        if let requiredLevel {
+            showBoostLevels(requiredLevel)
+            return
+        }
         isApplying = true
         Task {
             defer { isApplying = false }
@@ -178,13 +203,11 @@ struct ChatInfoReactionsView: View {
                 dismiss()
             } catch {
                 // Like Telegram, a generic failure, unless the boost level is too low.
-                errorMessage =
-                    if let requiredLevel {
-                        String(localized: .chatReactionsBoostRequired(requiredLevel, requiredLevel))
-                    } else {
-                        String(localized: .commonErrorTryLater)
-                    }
-                showsError = true
+                if let error = error as? TDLibKit.Error, error.message == "BOOSTS_REQUIRED" {
+                    showBoostLevels(reactions.customEmojiIds.count)
+                } else {
+                    showsError = true
+                }
             }
         }
     }

@@ -946,6 +946,10 @@ final class FakeTelegramService: TelegramService {
         throw FakeTelegramServiceError.unimplemented
     }
 
+    func searchStickerSets(query _: String?, stickerType _: StickerType?) async throws -> StickerSets {
+        throw FakeTelegramServiceError.unimplemented
+    }
+
     func searchEmojis(inputLanguageCodes _: [String]?, text _: String?) async throws -> EmojiKeywords {
         throw FakeTelegramServiceError.unimplemented
     }

@@ -14,6 +14,8 @@ enum TelegramBoostSubject: Equatable {
     case wallpaper
     case customWallpaper
     case emojiPack
+    /// A channel's custom emoji reactions: one level for each.
+    case customReactions(count: Int)
 
     // MARK: Internal
 
@@ -29,6 +31,7 @@ enum TelegramBoostSubject: Equatable {
         case .wallpaper: String(localized: .boostSubjectWallpaper)
         case .customWallpaper: String(localized: .boostSubjectCustomWallpaper)
         case .emojiPack: String(localized: .boostSubjectEmojiPack)
+        case .customReactions: String(localized: .boostSubjectCustomReactions)
         }
     }
 
@@ -61,6 +64,8 @@ enum TelegramBoostSubject: Equatable {
                 : .appearanceGroupCustomWallpaperLevel(level))
         case .emojiPack:
             String(localized: .appearanceGroupEmojiPackLevel(level))
+        case .customReactions(let count):
+            String(localized: .chatReactionsBoostRequired(level, count))
         }
     }
 }

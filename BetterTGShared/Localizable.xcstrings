@@ -1829,6 +1829,18 @@
         }
       }
     },
+    "appearanceChannelBoostInfo" : {
+      "comment" : "First row on a channel's Appearance screen, which opens the boost screen. Keep the ** around the word for boosting.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscribers of your channel can **boost** it so that it levels up and unlocks these features."
+          }
+        }
+      }
+    },
     "appearanceChannelCustomWallpaperLevel" : {
       "comment" : "Alert when a channel's photo wallpaper needs more boosts. The value is the level.",
       "extractionState" : "manual",
@@ -1937,18 +1949,6 @@
         }
       }
     },
-    "appearanceChannelWallpaper" : {
-      "comment" : "Header of a channel's wallpaper choices.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Channel Wallpaper"
-          }
-        }
-      }
-    },
     "appearanceChannelWallpaperFooter" : {
       "comment" : "Footer under a channel's wallpaper choices.",
       "extractionState" : "manual",
@@ -2005,6 +2005,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Colour Scheme"
+          }
+        }
+      }
+    },
+    "appearanceGroupBoostInfo" : {
+      "comment" : "First row on a group's Appearance screen, which opens the boost screen. Keep the ** around the word for boosting.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Members of your group can **boost** it so that it levels up and unlocks these features."
           }
         }
       }
@@ -2149,18 +2161,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "You can choose a set that will be available to all group members when they are chatting in this group."
-          }
-        }
-      }
-    },
-    "appearanceGroupWallpaper" : {
-      "comment" : "Header of a group's wallpaper choices.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Group Wallpaper"
           }
         }
       }
@@ -2424,7 +2424,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The colours on this screen aren't accessible with VoiceOver yet."
+            "value" : "Colours aren't labelled for VoiceOver yet."
           }
         }
       }
@@ -4071,6 +4071,18 @@
         }
       }
     },
+    "boostLevelRequired" : {
+      "comment" : "Under a group or channel's Update Reactions or Apply Changes button when its boost level is too low for what was picked. The argument is the level needed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Level %lld Required"
+          }
+        }
+      }
+    },
     "boostLevelsBoost" : {
       "comment" : "Boost screen button for admins that boosts the chat.",
       "extractionState" : "manual",
@@ -4715,6 +4727,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Premium Needed"
+          }
+        }
+      }
+    },
+    "boostSubjectCustomReactions" : {
+      "comment" : "Title of the boost screen when a channel picked more custom emoji reactions than its boost level allows.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom Reactions"
           }
         }
       }
@@ -12499,18 +12523,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "You can also [create your own](stickers:) emoji packs and use them."
-          }
-        }
-      }
-    },
-    "chatReactionsLevelRequired" : {
-      "comment" : "Under Update Reactions on a channel's Reactions screen when the channel's boost level is too low for its custom emoji. The argument is the level needed.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Level %lld Required"
           }
         }
       }
@@ -39525,6 +39537,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remove from Favourites"
+          }
+        }
+      }
+    },
+    "stickerSetChoiceEmojiNotFound" : {
+      "comment" : "On the group emoji pack screen when no emoji pack has the typed name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emoji pack not found"
+          }
+        }
+      }
+    },
+    "stickerSetChoiceRemove" : {
+      "comment" : "Button beside the found sticker set or emoji pack on the group's sticker set or emoji pack screen; clears the choice.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
           }
         }
       }

@@ -41,8 +41,6 @@ struct ChatInfoAppearanceWallpaperSection: View {
                 .foregroundStyle(.primary)
                 .contentShape(.rect)
             }
-        } header: {
-            Text(appearance.isChannel ? .appearanceChannelWallpaper : .appearanceGroupWallpaper)
         } footer: {
             Text(appearance.isChannel ? .appearanceChannelWallpaperFooter : .appearanceGroupWallpaperFooter)
         }

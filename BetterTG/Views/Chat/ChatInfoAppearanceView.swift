@@ -23,8 +23,10 @@ struct ChatInfoAppearanceView: View {
     var body: some View {
         Form {
             if appearance.isLoaded {
+                boostSection
                 profileSection
-                if appearance.draft.profileColorId != -1 {
+                // Like Telegram, also when only the logo is set.
+                if appearance.draft.profileColorId != -1 || appearance.draft.profileIconId != 0 {
                     Section {
                         Button(.appearanceResetProfileColor, action: resetProfileColor)
                     }
@@ -39,9 +41,12 @@ struct ChatInfoAppearanceView: View {
                 if appearance.isChannel {
                     nameSection
                 }
-                ChatInfoAppearanceWallpaperSection(appearance: appearance)
+                // Like Telegram, only when there are chat themes.
+                if !appearance.themeNames.isEmpty {
+                    ChatInfoAppearanceWallpaperSection(appearance: appearance)
+                }
             } else {
-                ProgressView(.chatInfoLoading)
+                ProgressView()
                     .frame(maxWidth: .infinity)
             }
         }
@@ -49,13 +54,23 @@ struct ChatInfoAppearanceView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .bottomBar) {
-                Button(.appearanceApply, action: apply)
-                    .disabled(!appearance.isLoaded || appearance.isApplying)
+                Button(action: apply) {
+                    VStack {
+                        Text(.appearanceApply)
+                        // Like Telegram, the button says when the boost level is too low.
+                        if appearance.hasChanges, let missing = appearance.missingLevel {
+                            Text(.boostLevelRequired(missing.level))
+                                .font(.caption)
+                        }
+                    }
+                }
+                .disabled(!appearance.isLoaded || appearance.isApplying)
             }
         }
         .modifier(ChatInfoUnsavedReactionsGuard(
             message: appearance.isChannel ? .appearanceUnsavedChannelMessage : .appearanceUnsavedGroupMessage,
-            isGuarding: appearance.hasChanges,
+            // Like Telegram, changes the boost level doesn't allow yet leave without asking.
+            isGuarding: appearance.hasChanges && appearance.missingLevel == nil,
             isApplying: appearance.isApplying,
             onApply: apply,
             onDiscard: discard,
@@ -91,8 +106,8 @@ struct ChatInfoAppearanceView: View {
             ChatInfoBoostLevelsView(store: store) { toast = $0 }
         }
         .toast($toast)
-        .alert(Text(.chatEditSaveFailed), isPresented: $showsError) {} message: {
-            Text(errorMessage ?? "")
+        .alert(Text(verbatim: ""), isPresented: $showsError) {} message: {
+            Text(.commonErrorTryLater)
         }
     }
 
@@ -115,7 +130,6 @@ struct ChatInfoAppearanceView: View {
     @State private var stickerSetTitle: String?
     @State private var boostLevels: TelegramBoostLevels?
     @State private var toast: String?
-    @State private var errorMessage: String?
     @State private var showsError = false
 
     private let service: any TelegramService
@@ -132,6 +146,24 @@ struct ChatInfoAppearanceView: View {
             .frame(height: 1)
             .accessibilityElement()
             .accessibilityLabel(Text(.appearanceVoiceOverNote))
+    }
+
+    /// Telegram's first row: who can boost the chat, which opens the boost screen.
+    private var boostSection: some View {
+        Section {
+            Button {
+                showBoostLevels(reason: nil)
+            } label: {
+                Label {
+                    Text(AttributedString(localized: appearance.isChannel
+                            ? .appearanceChannelBoostInfo
+                            : .appearanceGroupBoostInfo))
+                        .foregroundStyle(.primary)
+                } icon: {
+                    Image(systemName: "bolt.fill")
+                }
+            }
+        }
     }
 
     private var profileSection: some View {
@@ -243,7 +275,6 @@ struct ChatInfoAppearanceView: View {
         do {
             try await appearance.load()
         } catch {
-            errorMessage = telegramErrorDescription(error)
             showsError = true
         }
     }
@@ -265,12 +296,7 @@ struct ChatInfoAppearanceView: View {
             return
         }
         if let missing = appearance.missingLevel {
-            boostLevels = TelegramBoostLevels(
-                chatId: appearance.chatId,
-                isOwner: true,
-                reason: missing,
-                service: service,
-            )
+            showBoostLevels(reason: missing)
             return
         }
         Task {
@@ -279,10 +305,18 @@ struct ChatInfoAppearanceView: View {
                 onApplied()
                 dismiss()
             } catch {
-                errorMessage = telegramErrorDescription(error)
                 showsError = true
             }
         }
+    }
+
+    private func showBoostLevels(reason: (subject: TelegramBoostSubject, level: Int)?) {
+        boostLevels = TelegramBoostLevels(
+            chatId: appearance.chatId,
+            isOwner: true,
+            reason: reason,
+            service: service,
+        )
     }
 
     private func discard() {
