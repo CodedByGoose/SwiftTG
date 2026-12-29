@@ -67,6 +67,7 @@ private struct ChatViewAlbumRootView: View {
                 .background(.ultraThinMaterial)
                 .overlay(alignment: .top) { Divider() }
         }
+        .onDisappear(perform: endVideoAudioSession)
     }
 
     // MARK: Private
@@ -126,6 +127,22 @@ private struct ChatViewAlbumRootView: View {
         TdImage(photo: messagePhoto.photo, size: .yBox, contentMode: .fit) { size, file in
             guard photos[size.photo.id] != file.local.path else { return }
             photos[size.photo.id] = file.local.path
+        }
+    }
+
+    /// Hands audio back once the viewer closes, so music a video took over from in another app
+    /// resumes and that app returns to the lock screen controls.
+    private func endVideoAudioSession() {
+        Task {
+            // Deactivating fails while a player is still winding down from its own pause.
+            try? await Task.sleep(for: .milliseconds(300))
+            let session = AVAudioSession.sharedInstance()
+            // Only a session a video set up and that is still current: anything else playing in
+            // the app has since moved it to its own category or mode, or is about to use it.
+            guard session.category == .playback, session.mode == .moviePlayback,
+                  !TelegramAudioPlayer.shared.isPlaying, !TelegramVideoNotePlayer.shared.isPlaying
+            else { return }
+            try? session.setActive(false, options: [.notifyOthersOnDeactivation])
         }
     }
 
