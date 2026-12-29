@@ -320,7 +320,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VoiceOver says “group”, “channel” or “bot” before the name of a chat in the chat list."
+            "value" : "When this is on, VoiceOver announces the type of chat, such as group or channel, before its name in the chat list."
           }
         }
       }
