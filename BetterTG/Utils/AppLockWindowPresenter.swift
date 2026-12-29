@@ -23,6 +23,12 @@ import UIKit
         let center = NotificationCenter.default
         center.addObserver(
             self,
+            selector: #selector(applicationWillResignActive),
+            name: UIApplication.willResignActiveNotification,
+            object: nil,
+        )
+        center.addObserver(
+            self,
             selector: #selector(applicationDidEnterBackground),
             name: UIApplication.didEnterBackgroundNotification,
             object: nil,
@@ -52,6 +58,8 @@ import UIKit
 
     private let controller = TelegramAppLockController.shared
     private var lockWindows = [UIWindow]()
+    /// Plain covers that hide the app's content while it is inactive but not locked.
+    private var coverWindows = [UIWindow]()
     /// Only the windows hidden here, so that unlocking restores exactly those.
     private let hiddenWindows = NSHashTable<UIWindow>.weakObjects()
     /// Ask once each time the app is opened. The prompt makes the app inactive and then active
@@ -60,6 +68,16 @@ import UIKit
 
     private var windowScenes: [UIWindowScene] {
         UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    }
+
+    /// The app switcher, Control Center and Notification Center show the app while it is only
+    /// inactive, before it reaches the background and before Auto-Lock has had its say. A cover
+    /// keeps the content out of sight for that time without locking anything.
+    @objc private func applicationWillResignActive() {
+        guard controller.isEnabled, !controller.isLocked else { return }
+        for scene in windowScenes where !coverWindows.contains(where: { $0.windowScene === scene }) {
+            showCoverWindow(in: scene)
+        }
     }
 
     @objc private func applicationDidEnterBackground() {
@@ -74,6 +92,7 @@ import UIKit
     }
 
     @objc private func applicationDidBecomeActive() {
+        removeCoverWindows()
         guard controller.isLocked else { return }
         update()
         for window in lockWindows where !window.isKeyWindow {
@@ -116,6 +135,29 @@ import UIKit
         lockWindows.append(lockWindow)
         lockWindow.makeKeyAndVisible()
         lockWindow.layoutIfNeeded()
+    }
+
+    /// Not key, not modal and with nothing for assistive technologies in it, so that VoiceOver
+    /// is still where it was once the cover goes away. Sits right below the lock window.
+    private func showCoverWindow(in scene: UIWindowScene) {
+        let coverWindow = UIWindow(windowScene: scene)
+        let viewController = UIViewController()
+        viewController.view.backgroundColor = .systemBackground
+        coverWindow.rootViewController = viewController
+        coverWindow.windowLevel = .alert
+        coverWindow.isUserInteractionEnabled = false
+        coverWindow.accessibilityElementsHidden = true
+        coverWindows.append(coverWindow)
+        coverWindow.isHidden = false
+        coverWindow.layoutIfNeeded()
+    }
+
+    private func removeCoverWindows() {
+        for coverWindow in coverWindows {
+            coverWindow.isHidden = true
+            coverWindow.windowScene = nil
+        }
+        coverWindows.removeAll()
     }
 
     private func hideContentFromAccessibility() {
