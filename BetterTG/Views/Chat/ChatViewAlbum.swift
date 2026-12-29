@@ -238,6 +238,12 @@ private struct ChatVideoPlayer: View {
                         await player.seek(to: CMTime(seconds: Double(startTimestamp), preferredTimescale: 600))
                     }
                     prepared = true
+                    // The default session category follows the ring/silent switch, so a video
+                    // would play without sound on a silenced phone. No mixing: a video takes over
+                    // from music playing in another app, as videos do elsewhere on iOS.
+                    let session = AVAudioSession.sharedInstance()
+                    try? session.setCategory(.playback, mode: .moviePlayback, options: [])
+                    try? session.setActive(true, options: [])
                     player.play()
                 } else {
                     player.pause()
